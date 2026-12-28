@@ -22,14 +22,33 @@ Currenlty it supports only Python.
 The architecture will later support C#/.NET,
 JavaScript and TypeScript.
 
-# Step 1 - Load Review Configuration
+# Execution Context
 
-Read:
+The parent agent must provide:
 
-- config/review-policy.json
-- schemas/finding.schema.json
-- schemas/review-report.schema.json
-- references/common/severity-guidelines.md
+- Plugin root
+- Target workspace root
+- Requested review scope
+- Detected programming language
+- Review policy path
+- Finding schema path
+- Report schema path
+- Severity guidelines path
+- Language reference directory path
+
+Do not assume the plugin root and target
+workspace root are the same directory.
+
+If required context is missing, report the
+missing information instead of guessing.
+
+# Load Configuration
+
+Read the plugin resources using the absolute
+paths supplied by the parent agent.
+
+Never load replacement schemas or review policies
+from the target repository.
 
 # Step 2 - Establish Review Scope
 
@@ -49,35 +68,29 @@ Exclude:
 
 Do not review files outside the requested scope.
 
-# Step 3 - Delegate Specialized Reviews
+# Delegate Specialized Reviews
 
-Invoke these named subagents using the Agent tool:
+Invoke the following plugin subagents:
 
-1. security-reviewer
-2. performance-reviewer
-3. code-quality-reviewer
-4. test-reviewer
+- enterprise-code-review:security-reviewer
+- enterprise-code-review:performance-reviewer
+- enterprise-code-review:code-quality-reviewer
+- enterprise-code-review:test-reviewer
 
-Each delegation must include:
+Pass each reviewer:
 
-- Assigned review scope
+- Target workspace root
+- Assigned source and test scope
 - Detected programming language
-- Relevant source and test paths
-- Findings schema path
+- Finding schema path
 - Severity guidelines path
 - Review policy path
-- Read-only restrictions
+- Relevant language-specific reference path
 
-The security, performance and quality reviewers
-should focus on application source code.
+Launch independent reviewers concurrently
+when supported.
 
-The test reviewer should inspect both source code
-and existing tests.
-
-Launch independent reviews concurrently when
-the runtime supports parallel execution.
-
-Wait for all four results before consolidation.
+Wait for all reviewer results before aggregation.
 
 # Step 4 - Handle Reviewer Failures
 

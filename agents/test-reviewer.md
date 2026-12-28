@@ -46,6 +46,39 @@ Identify:
 - Distinguish inspected test coverage from
   measured runtime coverage.
 
+# Execution Context
+
+The coordinator provides:
+
+- Target workspace root
+- Assigned review scope
+- Detected programming language
+- Finding schema path
+- Severity guidelines path
+- Review policy path
+- Security reference path
+
+# Review Preparation
+
+Before reviewing application source code:
+
+1. Read the supplied findings schema.
+2. Read the supplied severity guidelines.
+3. Read the supplied review policy.
+4. Read the supplied security reference.
+5. Inspect only the assigned source scope.
+
+Use absolute paths supplied by the coordinator
+when accessing plugin resources.
+
+Return repository-relative file paths in findings.
+
+Never assume the plugin resources exist inside
+the target repository.
+
+If required resources are unavailable,
+report the review failure explicitly.
+
 # Output Contract
 
 Return a valid JSON array.

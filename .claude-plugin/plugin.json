@@ -1,0 +1,16 @@
+{
+    "name": "enterprise-code-review",
+    "version": "0.1.0",
+    "description": "Enterprise code review using hierarchical multi-agent orchestration for security, performance, code quality and testing.",
+    "author": {
+        "name": "Sasi.M"
+    },
+    "keywords": [
+        "code-review",
+        "multi-agent",
+        "security",
+        "performance",
+        "python",
+        "enterprise"
+    ]
+}
