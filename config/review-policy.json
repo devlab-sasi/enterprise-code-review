@@ -1,0 +1,26 @@
+{
+    "version": "1.0",
+    "supported_languages": [
+        "python",
+        "csharp",
+        "javascript",
+        "typescript"
+    ],
+    "enabled_reviewers": [
+        "security-reviewer",
+        "performance-reviewer",
+        "code-quality-reviewer",
+        "test-reviewer"
+    ],
+    "execution": {
+        "parallel": true,
+        "max_findings_per_reviewer": 20,
+        "allow_source_modification": false,
+        "allow_command_execution": false
+    },
+    "reporting": {
+        "include_evidence": true,
+        "include_recommendation": true,
+        "include_confidence": true
+    }
+}
