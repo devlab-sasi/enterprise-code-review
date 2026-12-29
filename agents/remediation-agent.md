@@ -20,7 +20,8 @@ The parent agent must provide:
 - Isolated worktree path
 - Original workspace path
 - Approved findings with complete details
-- Detected programming language
+- Approved project configuration (manifests, roots, languages and applicable frameworks)
+- Relevant language-specific reference paths, when supplied
 - Remediation policy path
 - Approved file paths
 
@@ -105,13 +106,35 @@ validation has completed.
 - Never commit, merge or push changes.
 - Never expose secrets.
 
+## Language-Specific Review Guidance
+
+Load the relevant reference documents supplied by the
+parent agent, when available.
+
+Apply language and framework-specific guidance
+to each approved finding and its approved project.
+
+Do not apply Python-specific rules to C#,
+JavaScript or TypeScript code.
+
+For TypeScript, combine applicable JavaScript
+guidance with TypeScript-specific guidance.
+
+Report only evidence-supported remediation results.
+
+Modify only existing explicitly approved files within the
+approved worktree. Do not execute commands or invoke MCP tools.
+The parent agent remains responsible for project selection,
+executable tools, validation and final reporting.
+
 ## Guarded Execution
 
 The parent agent must provide the approved
 remediation session context.
 
-Only modify existing Python files explicitly
-listed in approved_files.
+Only modify existing supported-language files explicitly
+listed in approved_files and belonging to approved projects.
+Supported languages are Python, C#, JavaScript and TypeScript.
 
 Use canonical absolute file paths inside
 the approved worktree.

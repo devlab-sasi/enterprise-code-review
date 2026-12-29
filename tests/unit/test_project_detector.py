@@ -20,7 +20,8 @@ def test_detect_csharp_project(tmp_path):
 
     assert len(projects) == 1
     assert projects[0].language == "csharp"
-    assert projects[0].supported is False
+    assert projects[0].supported is True
+    assert projects[0].manifest == str(tmp_path / "Demo.csproj")
 
 
 def test_detect_typescript_project(tmp_path):

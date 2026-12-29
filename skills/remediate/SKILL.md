@@ -53,14 +53,48 @@ Follow the configured restrictions.
 
 ## Step 3 - Obtain Developer Approval
 
+### Project and Operation Approval
+
+Use detect_projects when available to identify the
+projects owning the selected finding files. Use
+read-only manifest inspection if MCP is unavailable.
+
+Present the selected finding IDs, proposed changes,
+exact approved file paths and project configuration
+for explicit developer approval.
+
+For each selected project, include:
+
+- Language (python, csharp, javascript or typescript).
+- Workspace-relative project manifest.
+- Explicit workspace-relative test_manifest for C#
+  when the test operation is requested.
+- Allowed operations, including applicable required
+  validation operations.
+
+Supported operation names are format, check_formatting,
+lint, build, type_check and test, subject to the
+language adapter's supported operations.
+
+Approve test source files and their owning projects
+separately if they require modification.
+Do not approve unrelated projects or arbitrary commands.
+
+Record the approved project configuration as an array
+of objects containing language, manifest, test_manifest
+(where applicable) and allowed_operations.
+
 ### Automatic Formatting Approval
 
 Automatic formatting is recommended.
 
 Explicitly ask the developer:
 
-Enable automatic Ruff formatting after each
-approved source file modification? (Yes/No)
+Enable automatic language-specific formatting after
+each approved source file modification? (Yes/No)
+
+Use Ruff for Python, dotnet format whitespace for C#,
+and Prettier for JavaScript and TypeScript.
 
 Explain that formatting may modify other lines
 within an approved file.
@@ -77,6 +111,12 @@ has been explicitly confirmed.
 
 Include the formatting preference in the final
 remediation approval summary.
+
+If auto_format is true, include format in the allowed
+operations for each approved project whose files will
+be formatted. Obtain explicit approval of the complete
+findings, files, projects, operations and formatting
+configuration before creating the worktree.
 
 ## Step 4 - Create Isolated Worktree
 
@@ -109,6 +149,9 @@ omit --auto-format.
 After session creation, read the generated
 session JSON and verify that auto_format
 matches the developer's approved preference.
+Also verify that approved_projects matches the
+developer-approved project configuration, allowing
+normalization of ordering and optional null fields.
 
 If the values do not match, stop remediation
 and report the session configuration error.
@@ -117,7 +160,8 @@ Do not manually modify the approved session
 JSON to correct the mismatch.
 
 Do not launch the remediation session until
-the preference has been verified.
+the formatting preference and project approvals
+have been verified.
 
 Execute:
 
@@ -128,12 +172,15 @@ Execute:
         --base-commit "<base-commit>" \
         --report "<absolute-report-path>" \
         --findings <approved-finding-ids> \
-        --files <approved-file-paths>
+        --files <approved-file-paths> \
+        --approved-projects-json '<approved-projects-json>'
 
 Use actual values returned by the workspace
 manager and explicitly approved by the developer.
 
 Quote shell arguments safely.
+Pass the complete approved project array as one JSON
+argument, using actual values rather than placeholders.
 
 Include --auto-format only when approved.
 
@@ -161,15 +208,39 @@ and preserve the worktree for diagnosis.
 
 Present the isolated worktree path.
 
-If required, ask the developer to prepare
-the existing target environment using:
+If required, ask the developer to prepare each
+approved project's existing target environment
+from its project root using the applicable commands:
+
+Python (existing uv project with committed lock file):
 
     uv sync --locked
+
+C# (restore approved application and test manifests):
+
+    dotnet restore "<approved-manifest>" --locked-mode
+    dotnet restore "<approved-test-manifest>" --locked-mode
+
+Use locked mode only when the corresponding lock files
+are configured and committed. Otherwise report the
+missing prerequisite and ask the developer how to proceed.
+
+JavaScript and TypeScript (existing committed npm lock file):
+
+    npm ci
+
+Use actual manifest paths relative to the execution directory.
+Do not create projects or modify dependency definitions
+or lock files as part of environment preparation.
 
 Do not install dependencies automatically.
 
 Capture baseline validation results before
-source modification.
+source modification for each approved project and
+its approved validation operations. Use the same
+project configuration for baseline and final validation.
+Obtain applicable developer tool permissions.
+Do not execute unapproved operations.
 
 ## Step 7 - Launch Guarded Remediation
 
@@ -226,7 +297,13 @@ Use get_remediation_context to retrieve:
 - Base commit
 - Approved findings
 - Approved files
+- Approved projects, including manifests, languages,
+  test manifests and allowed operations
 - Automatic formatting preference
+
+Verify the returned project configuration matches
+the approved session and developer approval. Stop
+if it is missing or inconsistent.
 
 Use get_changed_files to inspect the
 current workspace changes.
@@ -236,6 +313,10 @@ Verify that no unauthorized changes exist.
 If the MCP server is unavailable, report
 the issue and use the existing Phase 5
 session and workspace verification workflow.
+Verify approved_projects directly from the approved
+session JSON and retain all project authorization
+checks. Do not proceed with a legacy session that
+lacks approved project configuration.
 
 Do not use a fallback to bypass an MCP
 authorization failure.
@@ -250,7 +331,8 @@ responsibility of the PostToolUse hook.
 
 Do not invoke the format_file MCP tool
 unless formatting was explicitly approved
-in the remediation session.
+in the remediation session and the owning project
+has the format operation approved.
 
 Avoid redundant formatting operations
 when the PostToolUse hook has already
@@ -285,18 +367,22 @@ In the guarded worktree session:
 Pass the complete approved finding objects,
 worktree path, approved file paths,
 plugin root and remediation policy path.
+Include the approved project information and applicable
+language-specific guidance. The parent agent remains
+responsible for project selection and executable tools.
 
 Do not grant additional file permissions.
 
-If additional files are required, stop and
-request a new explicit approval.
+If additional files, projects or operations are required,
+stop and request a new explicit approval.
 
 ## Step 9 - Validate Changes
 
 Use the validation skill.
 
 Verify approved file scope and compare
-validation results against the baseline.
+validation results against the baseline for each
+approved project and configuration.
 
 Do not automatically fix unrelated failures.
 
@@ -308,6 +394,7 @@ Report:
 - Implemented findings
 - Failed or skipped findings
 - Modified files
+- Approved projects and per-project validation results
 - Session location
 - Audit log location
 - Validation results

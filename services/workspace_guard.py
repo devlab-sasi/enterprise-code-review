@@ -114,3 +114,21 @@ class WorkspaceGuard:
             raise PermissionError("Only existing source files are allowed.")
 
         return target
+
+    def authorize_project(
+        self,
+        manifest: str,
+        operation: str,
+    ) -> dict:
+
+        for project in self.context.get("approved_projects", []):
+
+            if project["manifest"] != manifest:
+                continue
+
+            if operation not in project["allowed_operations"]:
+                raise PermissionError(f"Operation is not approved: {operation}")
+
+            return project
+
+        raise PermissionError(f"Project is not approved: {manifest}")

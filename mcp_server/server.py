@@ -17,6 +17,7 @@ from services.project_detector import (
     detect_projects as discover_projects,
 )
 from services.validation_service import ValidationService
+from services.project_resolver import ProjectResolver
 
 mcp = FastMCP("Enterprise Code Review")
 
@@ -89,43 +90,86 @@ def require_valid_scope(
 def execute_project_operation(
     tool: str,
     operation: str,
+    project_manifest: str | None = None,
 ) -> dict:
 
     try:
 
         context = ExecutionContext()
 
-        require_valid_scope(context)
+        guard = require_valid_scope(context)
 
-        adapter = AdapterFactory.create("python")
+        resolver = ProjectResolver(context.workspace)
+
+        project = resolver.resolve_project(project_manifest)
+
+        manifest = Path(project.manifest)
+
+        relative_manifest = manifest.relative_to(context.workspace).as_posix()
+
+        approval = guard.authorize_project(
+            relative_manifest,
+            operation,
+        )
+
+        test_manifest = approval.get("test_manifest")
+
+        adapter = AdapterFactory.create(
+            language=project.language,
+            manifest=manifest,
+            test_manifest=(
+                context.workspace / test_manifest if test_manifest else None
+            ),
+        )
 
         operations = {
-            "formatting": adapter.check_formatting,
+            "check_formatting": adapter.check_formatting,
             "lint": adapter.lint,
-            "tests": adapter.test,
+            "test": adapter.test,
+            "build": adapter.build,
+            "type_check": adapter.type_check,
         }
 
-        audit_tool(tool, "started")
+        audit_tool(
+            tool,
+            "started",
+            {
+                "project": relative_manifest,
+                "language": project.language,
+            },
+        )
 
-        result = operations[operation](context.workspace)
+        result = operations[operation](Path(project.root))
+
+        require_valid_scope(context)
 
         response = command_result(result)
-
-        # Detect unexpected changes caused by execution.
-        require_valid_scope(context)
 
         audit_tool(
             tool,
             response["status"],
             {
+                "project": relative_manifest,
                 "exit_code": result.exit_code,
                 "duration_ms": result.duration_ms,
             },
         )
 
-        return response
+        return {
+            **response,
+            "project": relative_manifest,
+            "language": project.language,
+        }
+
+    except NotImplementedError as exc:
+
+        return {
+            "status": "skipped",
+            "reason": str(exc),
+        }
 
     except Exception as exc:
+
         return error_result(tool, exc)
 
 
@@ -181,6 +225,7 @@ def get_remediation_context() -> dict:
             "base_commit": approved["base_commit"],
             "approved_findings": approved["approved_findings"],
             "approved_files": approved["approved_files"],
+            "approved_projects": approved["approved_projects"],
             "auto_format": approved["auto_format"],
         }
 
@@ -192,36 +237,41 @@ def get_remediation_context() -> dict:
 
 
 @mcp.tool
-def check_formatting() -> dict:
-    """Check Python formatting without modifying files."""
+def check_formatting(
+    project_manifest: str | None = None,
+) -> dict:
+    """Check formatting in an approved project."""
 
     return execute_project_operation(
         "check_formatting",
-        "formatting",
+        "check_formatting",
+        project_manifest,
     )
 
 
 @mcp.tool
-def lint_project() -> dict:
-    """Run Python lint checks without applying fixes."""
+def lint_project(
+    project_manifest: str | None = None,
+) -> dict:
+    """Run static analysis in an approved project."""
 
     return execute_project_operation(
         "lint_project",
         "lint",
+        project_manifest,
     )
 
 
 @mcp.tool
-def test_project() -> dict:
-    """Run pytest in the approved remediation worktree.
-
-    This executes target repository code.
-    Obtain developer permission before invoking.
-    """
+def test_project(
+    project_manifest: str | None = None,
+) -> dict:
+    """Run approved tests. Requires developer permission."""
 
     return execute_project_operation(
         "test_project",
-        "tests",
+        "test",
+        project_manifest,
     )
 
 
@@ -243,8 +293,18 @@ def format_file(file_path: str) -> dict:
             raise PermissionError("Formatting is not approved.")
 
         target = context.authorize_file(file_path)
+        project = ProjectResolver(context.workspace).resolve_file(target)
+        manifest = Path(project.manifest)
+        relative_manifest = manifest.relative_to(context.workspace).as_posix()
+        guard.authorize_project(
+            relative_manifest,
+            "format",
+        )
 
-        adapter = AdapterFactory.create("python")
+        adapter = AdapterFactory.create(
+            project.language,
+            manifest=manifest,
+        )
 
         audit_tool(
             "format_file",
@@ -253,7 +313,7 @@ def format_file(file_path: str) -> dict:
         )
 
         result = adapter.format_file(
-            workspace=context.workspace,
+            workspace=Path(project.root),
             file_path=target,
         )
 
@@ -359,6 +419,32 @@ def get_changed_files() -> dict:
             "get_changed_files",
             exc,
         )
+
+
+@mcp.tool
+def build_project(
+    project_manifest: str | None = None,
+) -> dict:
+    """Build an approved project. Requires permission."""
+
+    return execute_project_operation(
+        "build_project",
+        "build",
+        project_manifest,
+    )
+
+
+@mcp.tool
+def type_check_project(
+    project_manifest: str | None = None,
+) -> dict:
+    """Run configured type checking."""
+
+    return execute_project_operation(
+        "type_check_project",
+        "type_check",
+        project_manifest,
+    )
 
 
 if __name__ == "__main__":

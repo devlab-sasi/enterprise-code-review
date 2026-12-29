@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Validates approved code remediation changes using session context, workspace guardrails, Git diff inspection, formatting, linting and automated tests.
+description: Validates approved code remediation changes using session context, workspace guardrails, Git diff inspection, formatting, linting, type checking, builds and automated tests.
 disable-model-invocation: true
 ---
 
@@ -18,8 +18,8 @@ Ensure that:
 - Approved findings have been addressed.
 - No unauthorized dependency or configuration
   changes were introduced.
-- Formatting, linting and automated tests have
-  been executed.
+- Applicable required formatting, linting, type checking,
+  build and automated test operations have been executed.
 - Validation failures and regressions are reported.
 
 Validation must not modify application source files.
@@ -57,6 +57,7 @@ Extract:
 - report_sha256
 - approved_findings
 - approved_files
+- approved_projects
 - status
 - auto_format
 - audit_log
@@ -67,6 +68,9 @@ Verify that:
 - The session JSON exists and is readable.
 - The session status is approved.
 - Approved findings and files are not empty.
+- Approved projects are present and not empty.
+- Project manifests, test manifests and allowed operations
+  match the approved session configuration.
 - The current workspace matches the approved
   remediation worktree.
 - The original workspace and remediation
@@ -159,8 +163,10 @@ Reject:
 - Unauthorized file permission changes.
 - Changes to the plugin itself.
 
-Phase 5 permits modifications only to existing,
-explicitly approved Python files.
+Phase 7 permits modifications only to existing,
+explicitly approved source and test files in approved
+Python, C#, JavaScript and TypeScript projects.
+Language support does not grant additional file permissions.
 
 Examples of prohibited dependency and
 configuration changes include:
@@ -168,6 +174,12 @@ configuration changes include:
 - pyproject.toml
 - uv.lock
 - requirements.txt
+- \*.csproj and solution files
+- Directory.Build.props and Directory.Build.targets
+- Directory.Packages.props and packages.lock.json
+- package.json and package-lock.json
+- tsconfig\*.json
+- ESLint and Prettier configuration files
 - .gitignore
 - .claude/settings.json
 
@@ -181,8 +193,10 @@ If unauthorized changes are detected:
 
 ## Step 6 - Verify Target Environment
 
-Verify that the remediation worktree contains
-the existing Python project configuration.
+Verify the existing target environment for each
+approved project using its manifest and project root.
+
+### Python
 
 For the current uv-based Python adapter,
 verify that:
@@ -207,6 +221,36 @@ Only recommend this command when the target
 repository already has a valid uv project
 and committed lock file.
 
+### C#
+
+Verify the approved application and test manifests,
+.NET SDK, required tools and restored project assets.
+If preparation is required, ask the developer to run
+from the appropriate directory:
+
+    dotnet restore "<approved-manifest>" --locked-mode
+    dotnet restore "<approved-test-manifest>" --locked-mode
+
+Use actual approved manifest paths. Only recommend
+locked mode when lock files are configured and committed.
+Otherwise report the missing prerequisite.
+
+### JavaScript and TypeScript
+
+Verify package.json, the existing npm lock file,
+node_modules and the local tools needed for the approved
+operations (Prettier, ESLint, Vitest and TypeScript when
+applicable). For TypeScript, verify the existing tsconfig.
+If preparation is required, ask the developer to run
+from the approved project root:
+
+    npm ci
+
+Only recommend npm ci when a valid committed npm lock
+file exists. Do not create or modify manifests, lock files
+or configuration, or install dependencies automatically.
+Report unavailable required operations as blocked.
+
 ## Step 7 - Execute Deterministic Validation
 
 Prefer the enterprise code review MCP server
@@ -215,11 +259,20 @@ for deterministic validation.
 Discover the MCP tools provided by the
 ecr-tools server.
 
-Before executing tests, obtain developer
-permission through the normal tool permission
-mechanism.
+### Multi-Language Validation
 
-Invoke validate_project.
+Retrieve approved_projects using get_remediation_context
+and verify it against the approved session JSON.
+
+Before executing validation commands, obtain developer
+permission through the normal tool permission mechanism.
+
+For each approved project, invoke validate_project with
+its workspace-relative project_manifest.
+
+Do not validate unrelated projects. Respect each project's
+allowed_operations and the approved test_manifest.
+Do not execute unapproved operations.
 
 The MCP tool is responsible for:
 
@@ -227,20 +280,29 @@ The MCP tool is responsible for:
 - Git file scope validation.
 - Formatting checks.
 - Lint checks.
+- Applicable type checking and builds.
 - Automated tests.
+- Project and operation authorization.
 - Post-validation scope verification.
 
-Capture the structured result.
+Capture the structured result for each approved project.
+Distinguish skipped optional operations from blocked
+required operations. A required operation that failed
+or was blocked prevents overall success.
 
 If the MCP server is unavailable, use the
 existing CLI fallback:
 
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
-        --workspace "${CLAUDE_PROJECT_DIR}"
+        --workspace "${CLAUDE_PROJECT_DIR}" \
+        --project-manifest "<approved-project-manifest>"
 
-The CLI fallback does not independently
-enforce the complete MCP authorization
-workflow.
+Use the actual workspace-relative approved manifest for
+each project. If MCP is unavailable, retrieve the approved
+project configuration from the verified session JSON.
+The Phase 7 CLI fallback must enforce guarded remediation
+mode and the same approved project and operation
+configuration as MCP. Do not use the old Python-only CLI.
 
 Complete session, workspace and scope
 verification before and after CLI execution.
@@ -259,7 +321,8 @@ finding verification and final reporting.
 
 Compare the current validation results
 against the baseline captured before
-remediation.
+remediation for the same project, manifest, test
+configuration and validation operations.
 
 Classify failures as:
 
@@ -313,8 +376,8 @@ Do not modify the original review report.
 
 ## Step 10 - Recheck Workspace Changes
 
-After formatting checks, linting and tests
-have completed, inspect Git changes again.
+After applicable formatting checks, linting, type checking,
+builds and tests have completed, inspect Git changes again.
 
 Execute:
 
@@ -344,6 +407,8 @@ Use one of the following statuses:
 - Formatting validation passed.
 - Lint validation passed.
 - Automated tests passed.
+- Required type checking and builds passed where applicable.
+- All required operations for every approved project passed.
 - All approved findings are resolved.
 - No unexpected changes were detected.
 
@@ -358,6 +423,7 @@ Examples:
 - Formatting failures.
 - Lint failures.
 - Failed automated tests.
+- Failed required type checking or builds.
 - Unresolved approved findings.
 - Newly introduced regressions.
 
@@ -372,6 +438,7 @@ Examples:
 - Missing validation tools.
 - Missing target environment.
 - Command execution restrictions.
+- Missing project approval or blocked required operations.
 - Insufficient evidence to verify findings.
 
 Pre-existing failures must be reported
@@ -404,9 +471,17 @@ containing:
 
 ### Automated Validation
 
+For each approved project:
+
+- Project manifest and language
+- Approved test manifest, where applicable
+- Allowed operations
 - Formatting status
 - Lint status
+- Type checking status
+- Build status
 - Test status
+- Skipped optional and blocked required operations
 - Execution durations
 
 ### Finding Verification
@@ -457,8 +532,9 @@ The developer may decide to:
 Additional remediation must remain within
 the approved file scope.
 
-If additional files require modification,
-obtain a new explicit approval.
+If additional files require modification or additional
+projects or operations are needed, obtain a new explicit
+approval.
 
 Never automatically:
 

@@ -33,6 +33,7 @@ def session_args(tmp_path, monkeypatch):
     git(original, "config", "user.email", "test@example.com")
 
     (original / "app.py").write_text("value = 1\n")
+    (original / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
     (original / ".gitignore").write_text("/reports/\n")
 
     git(original, "add", ".")
@@ -78,6 +79,14 @@ def session_args(tmp_path, monkeypatch):
         "report_path": report,
         "approved_findings": ["SEC-001"],
         "approved_files": ["app.py"],
+        "approved_projects": [
+            {
+                "language": "python",
+                "manifest": "pyproject.toml",
+                "test_manifest": None,
+                "allowed_operations": ["format", "check_formatting", "lint", "test"],
+            }
+        ],
         "auto_format": True,
     }
 
@@ -107,6 +116,7 @@ def test_automatic_session_creation(session_args):
 
     assert context["status"] == "approved"
     assert context["approved_files"] == ["app.py"]
+    assert context["approved_projects"] == session_args["approved_projects"]
     assert context["auto_format"] is True
     assert "launch_command" in result
 

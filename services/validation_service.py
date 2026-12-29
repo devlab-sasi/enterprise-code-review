@@ -10,26 +10,64 @@ class ValidationService:
         self,
         workspace: Path,
         language: str = "python",
+        manifest: Path | None = None,
+        test_manifest: Path | None = None,
+        allowed_operations: set[str] | None = None,
     ) -> dict:
 
-        adapter = AdapterFactory.create(language)
+        adapter = AdapterFactory.create(
+            language=language,
+            manifest=manifest,
+            test_manifest=test_manifest,
+        )
 
         operations = {
-            "formatting": adapter.check_formatting,
+            "check_formatting": adapter.check_formatting,
             "lint": adapter.lint,
-            "tests": adapter.test,
+            "type_check": adapter.type_check,
+            "build": adapter.build,
+            "test": adapter.test,
         }
+
+        required = {
+            "check_formatting",
+            "lint",
+            "test",
+        }
+
+        if language == "csharp":
+            required.add("build")
+
+        if language == "typescript":
+            required.add("type_check")
 
         results = {}
 
         for name, operation in operations.items():
 
+            if allowed_operations is not None and name not in allowed_operations:
+
+                results[name] = {
+                    "status": ("blocked" if name in required else "skipped"),
+                    "reason": "Operation not approved.",
+                }
+
+                continue
+
             try:
+
                 result = operation(workspace)
 
                 results[name] = {
                     **asdict(result),
                     "status": ("passed" if result.success else "failed"),
+                }
+
+            except NotImplementedError as exc:
+
+                results[name] = {
+                    "status": ("blocked" if name in required else "skipped"),
+                    "reason": str(exc),
                 }
 
             except Exception as exc:
@@ -53,6 +91,7 @@ class ValidationService:
         return {
             "workspace": str(workspace),
             "language": language,
+            "manifest": (str(manifest) if manifest is not None else None),
             "status": overall,
             "results": results,
         }

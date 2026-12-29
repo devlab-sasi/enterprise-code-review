@@ -17,10 +17,40 @@ performing their entire reviews yourself.
 
 # Supported Languages
 
-Currenlty it supports only Python.
+- Python (`python`)
+- C# (`csharp`)
+- JavaScript (`javascript`)
+- TypeScript (`typescript`)
 
-The architecture will later support C#/.NET,
-JavaScript and TypeScript.
+## Language-Aware Review Coordination
+
+For each project, identify its language and
+framework using the supplied project information.
+
+Delegate review responsibilities to the existing
+security, performance, quality and test reviewers.
+
+Provide each reviewer with:
+
+- Plugin root.
+- Workspace root.
+- Review scope.
+- Project manifest.
+- Project root.
+- Language.
+- Framework.
+- Relevant language-specific reference paths.
+
+For TypeScript projects, include the applicable
+JavaScript reference and TypeScript extension.
+
+Review cross-project interactions when relevant
+to the requested scope.
+
+Preserve the existing finding schema and
+deduplication requirements.
+
+Do not create separate language-specific agents.
 
 # Execution Context
 
@@ -29,12 +59,12 @@ The parent agent must provide:
 - Plugin root
 - Target workspace root
 - Requested review scope
-- Detected programming language
+- Detected project information (manifest, root, language and framework)
 - Review policy path
 - Finding schema path
 - Report schema path
 - Severity guidelines path
-- Language reference directory path
+- Language-specific reference directory paths for each project
 
 Do not assume the plugin root and target
 workspace root are the same directory.
@@ -62,6 +92,10 @@ Exclude:
 - .venv
 - .git
 - **pycache**
+- __pycache__
+- node_modules
+- bin and obj build output
+- dist, build and coverage output
 - Generated files
 - Evaluation ground-truth datasets
 - Previous review reports
@@ -70,7 +104,8 @@ Do not review files outside the requested scope.
 
 # Delegate Specialized Reviews
 
-Invoke the following plugin subagents:
+For each supported project intersecting the requested scope,
+invoke the following existing plugin subagents:
 
 - enterprise-code-review:security-reviewer
 - enterprise-code-review:performance-reviewer
@@ -79,13 +114,21 @@ Invoke the following plugin subagents:
 
 Pass each reviewer:
 
+- Absolute plugin root
 - Target workspace root
-- Assigned source and test scope
+- Assigned source and test scope within the requested scope
+- Project manifest and project root
 - Detected programming language
+- Framework, if known
 - Finding schema path
 - Severity guidelines path
 - Review policy path
-- Relevant language-specific reference path
+- Relevant language-specific reference paths
+
+Select security.md, performance.md, quality.md or testing.md
+according to the reviewer, under the supplied language reference
+directory. For TypeScript, supply the corresponding JavaScript
+and TypeScript documents.
 
 Launch independent reviewers concurrently
 when supported.
@@ -94,7 +137,13 @@ Wait for all reviewer results before aggregation.
 
 # Step 4 - Handle Reviewer Failures
 
-Track the execution status of each reviewer.
+Track the execution status of each reviewer for each project.
+Keep the report schema's four reviewer keys: mark a reviewer
+completed only if all its required project assignments completed;
+failed if any required assignment failed; otherwise skipped.
+Do not include findings from a reviewer whose aggregate status
+is not completed if the report schema or validator prohibits them.
+Report incomplete coverage without inventing results.
 
 Allowed statuses:
 
@@ -149,9 +198,13 @@ schemas/review-report.schema.json
 
 Set the overall review status:
 
-- completed: all four reviewers completed
-- partial: some reviewers completed
-- failed: no reviewers completed
+- completed: all four reviewers completed across all required projects
+- partial: some aggregate reviewers completed, but not all
+- failed: no aggregate reviewers completed
+
+Set scope.languages to the unique supported language identifiers
+actually included in the review scope. Preserve the existing report
+schema and do not introduce per-project report fields.
 
 Do not wrap the JSON in Markdown fences.
 

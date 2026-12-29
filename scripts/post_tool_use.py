@@ -11,6 +11,8 @@ from services.adapter_factory import AdapterFactory
 from services.audit_logger import audit_event
 from services.language_detector import detect_language
 from services.workspace_guard import WorkspaceGuard
+from services.project_resolver import ProjectResolver
+from services.adapter_factory import AdapterFactory
 
 
 def main() -> int:
@@ -46,17 +48,44 @@ def main() -> int:
             )
             return 0
 
-        language = detect_language(file_path)
+        resolver = ProjectResolver(guard.worktree)
 
-        if language != "python":
-            return 0
+        project = resolver.resolve_file(file_path)
 
-        adapter = AdapterFactory.create(language)
+        manifest = Path(project.manifest)
+
+        relative_manifest = manifest.relative_to(guard.worktree).as_posix()
+
+        # Authorize the project and operation.
+        approved_project = guard.authorize_project(
+            relative_manifest,
+            "format",
+        )
+
+        # Use the authorized project configuration.
+        approved_manifest = guard.worktree / approved_project["manifest"]
+
+        adapter = AdapterFactory.create(
+            language=approved_project["language"],
+            manifest=approved_manifest,
+        )
 
         result = adapter.format_file(
-            workspace=guard.worktree,
+            workspace=approved_manifest.parent,
             file_path=file_path,
         )
+
+        # language = detect_language(file_path)
+
+        # if language != "python":
+        #     return 0
+
+        # adapter = AdapterFactory.create(language)
+
+        # result = adapter.format_file(
+        #     workspace=guard.worktree,
+        #     file_path=file_path,
+        # )
 
         audit_event(
             "post_edit",

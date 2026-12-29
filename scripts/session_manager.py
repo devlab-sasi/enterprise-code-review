@@ -9,10 +9,47 @@ import sys
 
 from datetime import datetime, timezone
 from pathlib import Path
-from services.language_detector import detect_language
+import xml.etree.ElementTree as ET
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 SESSION_ROOT = Path.home() / ".enterprise-code-review"
+
+sys.path.insert(0, str(PLUGIN_ROOT))
+
+from services.language_detector import detect_language
+from services.project_detector import detect_projects
+from services.project_resolver import ProjectResolver
+
+SUPPORTED_OPERATIONS = {
+    "python": {
+        "format",
+        "check_formatting",
+        "lint",
+        "test",
+    },
+    "csharp": {
+        "format",
+        "check_formatting",
+        "lint",
+        "build",
+        "test",
+    },
+    "javascript": {
+        "format",
+        "check_formatting",
+        "lint",
+        "build",
+        "test",
+    },
+    "typescript": {
+        "format",
+        "check_formatting",
+        "lint",
+        "build",
+        "type_check",
+        "test",
+    },
+}
 
 
 def git(workspace: Path, *args: str) -> str:
@@ -34,6 +71,7 @@ def create_session(
     report_path: Path,
     approved_findings: list[str],
     approved_files: list[str],
+    approved_projects: list[dict],
     auto_format: bool = False,
 ) -> dict:
 
@@ -136,6 +174,13 @@ def create_session(
         if finding_file not in normalized_files:
             raise ValueError(f"Finding file not approved: {finding_id}")
 
+    # Validate approved projects.
+    validated_projects = validate_approved_projects(
+        worktree=worktree,
+        approved_projects=approved_projects,
+        approved_files=sorted(normalized_files),
+    )
+
     # Automatically create runtime directories.
     sessions_dir = SESSION_ROOT / "sessions"
     audit_dir = SESSION_ROOT / "audit"
@@ -167,6 +212,7 @@ def create_session(
         "report_sha256": hashlib.sha256(report_bytes).hexdigest(),
         "approved_findings": sorted(set(approved_findings)),
         "approved_files": sorted(normalized_files),
+        "approved_projects": validated_projects,
         "status": "approved",
         "auto_format": auto_format,
         "audit_log": str(audit_path),
@@ -215,6 +261,7 @@ def main() -> int:
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--findings", nargs="+", required=True)
     parser.add_argument("--files", nargs="+", required=True)
+    parser.add_argument("--approved-projects-json", required=True)
     parser.add_argument("--auto-format", action="store_true")
 
     args = parser.parse_args()
@@ -228,6 +275,7 @@ def main() -> int:
             report_path=args.report,
             approved_findings=args.findings,
             approved_files=args.files,
+            approved_projects=json.loads(args.approved_projects_json),
             auto_format=args.auto_format,
         )
 
@@ -240,6 +288,153 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+
+
+def validate_manifest_path(
+    worktree: Path,
+    manifest: str,
+) -> Path:
+
+    relative = Path(manifest)
+
+    if (
+        relative.is_absolute()
+        or ".." in relative.parts
+        or relative.as_posix() != manifest
+    ):
+        raise ValueError(f"Invalid manifest path: {manifest}")
+
+    target = worktree / relative
+
+    if (
+        target.resolve() != target
+        or not target.is_relative_to(worktree)
+        or not target.is_file()
+    ):
+        raise ValueError(f"Invalid manifest file: {manifest}")
+
+    return target
+
+
+def is_dotnet_test_project(manifest: Path) -> bool:
+
+    root = ET.parse(manifest).getroot()
+
+    return any(
+        (
+            element.tag.split("}")[-1] == "IsTestProject"
+            and (element.text or "").strip().lower() == "true"
+        )
+        or (
+            element.tag.split("}")[-1] == "PackageReference"
+            and element.get("Include", "").lower() == "microsoft.net.test.sdk"
+        )
+        for element in root.iter()
+    )
+
+
+def validate_approved_projects(
+    worktree: Path,
+    approved_projects: list[dict],
+    approved_files: list[str],
+) -> list[dict]:
+
+    if not isinstance(approved_projects, list) or not approved_projects:
+        raise ValueError("Approved projects are required.")
+
+    discovered = {
+        Path(project.manifest): project for project in detect_projects(worktree)
+    }
+
+    resolver = ProjectResolver(worktree)
+
+    validated = {}
+
+    for approval in approved_projects:
+
+        language = approval["language"]
+        manifest = approval["manifest"]
+        test_manifest = approval.get("test_manifest")
+        operations = approval["allowed_operations"]
+
+        # Validate project manifest.
+        manifest_path = validate_manifest_path(
+            worktree,
+            manifest,
+        )
+
+        project = discovered.get(manifest_path)
+
+        if project is None or not project.supported:
+            raise ValueError(f"Unsupported project: {manifest}")
+
+        # Validate project language.
+        if project.language != language:
+            raise ValueError(f"Language mismatch: {manifest}")
+
+        # Validate allowed operations.
+        if (
+            not isinstance(operations, list)
+            or not all(isinstance(op, str) for op in operations)
+            or not set(operations).issubset(SUPPORTED_OPERATIONS.get(language, set()))
+        ):
+            raise ValueError(f"Unsupported operations: {manifest}")
+
+        # Validate explicitly selected test project.
+        if test_manifest is not None:
+
+            if language != "csharp" or "test" not in operations:
+                raise ValueError("Invalid test manifest approval.")
+
+            test_path = validate_manifest_path(
+                worktree,
+                test_manifest,
+            )
+
+            test_project = discovered.get(test_path)
+
+            if (
+                test_project is None
+                or not test_project.supported
+                or test_project.language != "csharp"
+                or not is_dotnet_test_project(test_path)
+            ):
+                raise ValueError(f"Invalid test project: {test_manifest}")
+
+        if language == "csharp" and "test" in operations and test_manifest is None:
+            raise ValueError(f"Test manifest is required: {manifest}")
+
+        if manifest in validated:
+            raise ValueError(f"Duplicate project approval: {manifest}")
+
+        # Persist only recognized configuration fields.
+        validated[manifest] = {
+            "language": language,
+            "manifest": manifest,
+            "test_manifest": test_manifest,
+            "allowed_operations": operations,
+        }
+
+    # Verify that approved files belong to approved projects.
+    for file_path in approved_files:
+
+        target = worktree / file_path
+
+        project = resolver.resolve_file(target)
+
+        manifest = Path(project.manifest).relative_to(worktree).as_posix()
+
+        if manifest not in validated:
+            raise PermissionError(f"File belongs to an unapproved project: {file_path}")
+
+        file_language = detect_language(target)
+
+        if file_language != project.language and not (
+            project.language == "typescript" and file_language == "javascript"
+        ):
+            raise ValueError(f"Source file language mismatch: {file_path}")
+
+    return list(validated.values())
 
 
 if __name__ == "__main__":
