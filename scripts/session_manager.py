@@ -199,6 +199,7 @@ def create_session(
         "session_path": str(session_path),
         "audit_log": str(audit_path),
         "worktree": str(worktree),
+        "auto_format": auto_format,
         "launch_command": launch_command,
     }
 

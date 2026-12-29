@@ -17,10 +17,17 @@ class PythonAdapter(LanguageAdapter):
     ):
 
         if not (workspace / "pyproject.toml").is_file():
-            raise RuntimeError("Target uv project is not configured.")
+            raise RuntimeError(f"pyproject.toml not found in {workspace}")
+
+        if not (workspace / "uv.lock").is_file():
+            raise RuntimeError(f"uv.lock not found in {workspace}")
 
         if not (workspace / ".venv").is_dir():
-            raise RuntimeError("Target environment is not prepared.")
+            raise RuntimeError(
+                f"Python environment is not prepared in {workspace}. "
+                "Run 'uv sync --locked' in the target worktree "
+                "before invoking this tool."
+            )
 
         return self.executor.execute(
             command=[

@@ -209,52 +209,51 @@ and committed lock file.
 
 ## Step 7 - Execute Deterministic Validation
 
-Execute the bundled validation script:
+Prefer the enterprise code review MCP server
+for deterministic validation.
+
+Discover the MCP tools provided by the
+ecr-tools server.
+
+Before executing tests, obtain developer
+permission through the normal tool permission
+mechanism.
+
+Invoke validate_project.
+
+The MCP tool is responsible for:
+
+- Approved remediation context verification.
+- Git file scope validation.
+- Formatting checks.
+- Lint checks.
+- Automated tests.
+- Post-validation scope verification.
+
+Capture the structured result.
+
+If the MCP server is unavailable, use the
+existing CLI fallback:
 
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
         --workspace "${CLAUDE_PROJECT_DIR}"
 
-The validation script uses the shared
-PythonAdapter and CommandExecutor services.
+The CLI fallback does not independently
+enforce the complete MCP authorization
+workflow.
 
-It executes:
+Complete session, workspace and scope
+verification before and after CLI execution.
 
-1. Formatting validation
+If MCP execution is blocked by authorization
+or denied by the developer, do not use the
+CLI fallback to bypass the restriction.
 
-   uv run --offline --no-sync ruff format --check .
+Do not execute validation twice unless
+explicitly required.
 
-2. Lint validation
-
-   uv run --offline --no-sync ruff check .
-
-3. Automated tests
-
-   uv run --offline --no-sync python -m pytest -q
-
-The validation script is responsible for
-executing these commands and returning
-structured JSON results.
-
-Do not duplicate command execution when
-the validation script has already run.
-
-Capture:
-
-- Overall validation status
-- Individual operation status
-- Exit codes
-- Standard output
-- Standard error
-- Execution duration
-
-If Bash execution is disabled, ask the
-developer to execute the validation script
-manually and provide its output.
-
-Do not bypass tool restrictions.
-
-Do not claim that validation passed unless
-the actual execution results confirm it.
+Continue with baseline comparison,
+finding verification and final reporting.
 
 ## Step 8 - Compare Against Baseline
 

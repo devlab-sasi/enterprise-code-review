@@ -1,0 +1,19 @@
+{
+    "ecr-tools": {
+        "type": "stdio",
+        "command": "uv",
+        "args": [
+            "run",
+            "--project",
+            "${CLAUDE_PLUGIN_ROOT}",
+            "--locked",
+            "--no-sync",
+            "--offline",
+            "python",
+            "${CLAUDE_PLUGIN_ROOT}/mcp_server/server.py"
+        ],
+        "env": {
+            "ECR_TARGET_WORKSPACE": "${CLAUDE_PROJECT_DIR}"
+        }
+    }
+}

@@ -243,3 +243,23 @@ failure rather than bypassing the hook.
 
 Do not use Bash or alternative editing tools
 to modify application source files.
+
+## MCP Project Discovery
+
+If the enterprise code review MCP server
+is available, use detect_projects to
+identify supported project types.
+
+Use the detected project information as
+input to the review coordinator.
+
+Phase 6 supports Python project execution.
+
+Report other detected languages as
+unsupported for deterministic validation.
+
+Do not execute formatting, linting or
+automated tests in guarded review mode.
+
+The coordinator and specialized reviewers
+must remain read-only.
