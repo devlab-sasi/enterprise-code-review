@@ -220,3 +220,26 @@ Do not overwrite existing reports.
 
 No other file modifications are permitted
 during the code review workflow.
+
+## Guarded Review Execution
+
+For guarded review sessions, use:
+
+- ECR_MODE=review
+- ECR_REVIEW_WORKSPACE=<target-workspace>
+
+The coordinator and specialized reviewers
+must remain read-only.
+
+The main agent may create new JSON reports
+under the target workspace reports directory.
+
+Use the Write tool to persist reports.
+
+Never overwrite existing reports.
+
+If the report write is blocked, report the
+failure rather than bypassing the hook.
+
+Do not use Bash or alternative editing tools
+to modify application source files.
