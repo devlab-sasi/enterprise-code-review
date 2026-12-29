@@ -34,3 +34,6 @@ indent-style = "space"
 
 [tool.pytest.ini_options]
 pythonpath = ["samples/python-payment-api"]
+
+[tool.uv.workspace]
+exclude = ["samples/python-payment-api"]
