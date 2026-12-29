@@ -4,6 +4,7 @@ import os
 import subprocess
 
 from pathlib import Path
+from services.language_detector import detect_language
 
 
 class WorkspaceGuard:
@@ -49,7 +50,7 @@ class WorkspaceGuard:
             if (
                 target.resolve() != target
                 or not target.is_relative_to(self.worktree)
-                or target.suffix != ".py"
+                or detect_language(target) is None
                 or not target.is_file()
             ):
                 raise PermissionError("Invalid approved source file.")

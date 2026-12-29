@@ -9,6 +9,7 @@ import sys
 
 from datetime import datetime, timezone
 from pathlib import Path
+from services.language_detector import detect_language
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 SESSION_ROOT = Path.home() / ".enterprise-code-review"
@@ -121,8 +122,8 @@ def create_session(
         if not target.is_relative_to(worktree):
             raise ValueError("Path escapes worktree.")
 
-        if target.suffix != ".py":
-            raise ValueError(f"Unsupported modification: {file_path}")
+        if detect_language(target) is None:
+            raise ValueError(f"Unsupported source file: {target}")
 
         if not target.is_file():
             raise ValueError(f"Approved file must exist: {file_path}")

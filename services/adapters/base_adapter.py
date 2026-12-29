@@ -34,3 +34,17 @@ class LanguageAdapter(ABC):
         workspace: Path,
     ) -> CommandResult:
         pass
+
+    def build(
+        self,
+        workspace: Path,
+    ) -> CommandResult:
+
+        raise NotImplementedError("Build is not supported by this adapter.")
+
+    def type_check(
+        self,
+        workspace: Path,
+    ) -> CommandResult:
+
+        raise NotImplementedError("Type checking is not configured.")

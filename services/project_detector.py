@@ -22,11 +22,14 @@ EXCLUDED_DIRECTORIES = {
     "obj",
     "dist",
     "build",
+    "coverage",
     "reports",
 }
 
 
-def detect_projects(workspace: Path) -> list[ProjectInfo]:
+def detect_projects(
+    workspace: Path,
+) -> list[ProjectInfo]:
 
     workspace = workspace.resolve(strict=True)
 
@@ -34,48 +37,42 @@ def detect_projects(workspace: Path) -> list[ProjectInfo]:
 
     for directory, folders, files in workspace.walk():
 
-        folders[:] = [
+        folders[:] = sorted(
             folder
             for folder in folders
             if folder not in EXCLUDED_DIRECTORIES
             and not (directory / folder).is_symlink()
-        ]
+        )
 
-        if "pyproject.toml" in files:
+        files = {
+            name
+            for name in files
+            if (directory / name).is_file() and not (directory / name).is_symlink()
+        }
 
-            projects.append(
-                ProjectInfo(
-                    language="python",
-                    root=str(directory),
-                    manifest=str(directory / "pyproject.toml"),
-                    supported=True,
-                )
-            )
-
-        for file_name in files:
-
-            if file_name.endswith(".csproj"):
-
-                projects.append(
-                    ProjectInfo(
-                        language="csharp",
-                        root=str(directory),
-                        manifest=str(directory / file_name),
-                        supported=False,
-                    )
-                )
-
-        if "package.json" in files:
-
-            language = "typescript" if "tsconfig.json" in files else "javascript"
+        def add_project(language, manifest):
 
             projects.append(
                 ProjectInfo(
                     language=language,
                     root=str(directory),
-                    manifest=str(directory / "package.json"),
-                    supported=False,
+                    manifest=str(directory / manifest),
+                    supported=True,
                 )
             )
+
+        if "pyproject.toml" in files:
+            add_project("python", "pyproject.toml")
+
+        for name in sorted(files):
+
+            if name.endswith(".csproj"):
+                add_project("csharp", name)
+
+        if "package.json" in files:
+
+            language = "typescript" if "tsconfig.json" in files else "javascript"
+
+            add_project(language, "package.json")
 
     return projects

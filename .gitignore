@@ -17,3 +17,10 @@ htmlcov/
 CLAUDE.local.md
 
 /reports/
+
+bin/
+obj/
+TestResults/
+.vs/
+.idea/
+/reports/

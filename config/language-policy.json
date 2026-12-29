@@ -1,0 +1,39 @@
+{
+    "version": "1.0",
+    "languages": {
+        "python": {
+            "enabled": true,
+            "extensions": [
+                ".py"
+            ],
+            "formatter": "ruff"
+        },
+        "csharp": {
+            "enabled": true,
+            "extensions": [
+                ".cs"
+            ],
+            "formatter": "dotnet-format"
+        },
+        "javascript": {
+            "enabled": true,
+            "extensions": [
+                ".js",
+                ".jsx",
+                ".mjs",
+                ".cjs"
+            ],
+            "formatter": "prettier"
+        },
+        "typescript": {
+            "enabled": true,
+            "extensions": [
+                ".ts",
+                ".tsx",
+                ".mts",
+                ".cts"
+            ],
+            "formatter": "prettier"
+        }
+    }
+}

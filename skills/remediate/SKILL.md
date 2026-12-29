@@ -2,7 +2,6 @@
 name: remediate
 description: Remediates explicitly approved findings using isolated Git worktrees, managed sessions and deterministic guardrails.
 disable-model-invocation: true
-tools: Read, Grep, Glob, Edit, Write
 argument-hint: "[report-path] [finding-ids...]"
 ---
 

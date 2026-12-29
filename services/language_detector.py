@@ -1,19 +1,26 @@
+import json
+
 from pathlib import Path
 
-LANGUAGE_EXTENSIONS = {
-    ".py": "python",
-    ".cs": "csharp",
-    ".js": "javascript",
-    ".jsx": "javascript",
-    ".ts": "typescript",
-    ".tsx": "typescript",
-}
+PLUGIN_ROOT = Path(__file__).resolve().parents[1]
+
+POLICY_PATH = PLUGIN_ROOT / "config" / "language-policy.json"
 
 
 def detect_language(
     file_path: str | Path,
 ) -> str | None:
 
-    extension = Path(file_path).suffix.lower()
+    suffix = Path(file_path).suffix.lower()
 
-    return LANGUAGE_EXTENSIONS.get(extension)
+    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+
+    for language, configuration in policy["languages"].items():
+
+        if not configuration["enabled"]:
+            continue
+
+        if suffix in configuration["extensions"]:
+            return language
+
+    return None
