@@ -32,7 +32,12 @@ Reject wildcard and fix-all requests.
 Execute the bundled validate_report.py using
 the plugin-local Python interpreter:
 
-${CLAUDE_PLUGIN_ROOT}/.venv/bin/python
+```bash
+uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --no-dev \
+    python "${CLAUDE_PLUGIN_ROOT}/scripts/validate_report.py"
+```
+
+Supply the required report path, workspace and scope arguments.
 
 Verify every selected finding exists and
 has status open.
@@ -124,7 +129,7 @@ configuration before creating the worktree.
 
 Execute:
 
-    "${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+    uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --no-dev python \
     "${CLAUDE_PLUGIN_ROOT}/scripts/workspace_manager.py" \
     --workspace "${CLAUDE_PROJECT_DIR}"
 
@@ -168,7 +173,7 @@ have been verified.
 
 Execute:
 
-"${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --no-dev python \
     "${CLAUDE_PLUGIN_ROOT}/scripts/session_manager.py" \
  --remediation-id "<remediation-id>" \
  --original-workspace "<original-workspace>" \

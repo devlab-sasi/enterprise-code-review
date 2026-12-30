@@ -300,7 +300,7 @@ or was blocked prevents overall success.
 If the MCP server is unavailable, use the
 existing CLI fallback:
 
-"${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --no-dev python \
     "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
  --workspace "${CLAUDE_PROJECT_DIR}" \
  --project-manifest "<approved-project-manifest>"

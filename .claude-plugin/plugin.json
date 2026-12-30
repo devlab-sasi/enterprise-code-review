@@ -1,6 +1,6 @@
 {
     "name": "enterprise-code-review",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "description": "Enterprise multi-language code review using hierarchical multi-agent orchestration, guarded remediation and MCP-based validation for Python, C#, JavaScript and TypeScript.",
     "author": {
         "name": "Sasi.M"

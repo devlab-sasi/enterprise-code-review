@@ -156,7 +156,7 @@ by the bootstrap script.
 
 Execute:
 
-    "${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+    uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --no-dev python \
         "${CLAUDE_PLUGIN_ROOT}/scripts/validate_report.py" \
         "<absolute-report-path>" \
         --workspace "${CLAUDE_PROJECT_DIR}" \

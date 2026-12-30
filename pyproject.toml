@@ -1,6 +1,6 @@
 [project]
 name = "enterprise-code-review"
-version = "0.8.0"
+version = "0.8.1"
 description = "Multi-language enterprise code review plugin for Claude Code"
 requires-python = ">=3.12"
 

@@ -14,7 +14,7 @@ and remediation workflow.
 ![Claude Code](https://img.shields.io/badge/Claude-Code-orange)
 ![MCP](https://img.shields.io/badge/MCP-Enabled-green)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.8.0--preview-blue)
+![Version](https://img.shields.io/badge/Version-0.8.1--preview-blue)
 
 ## Problem Statement
 
@@ -553,7 +553,40 @@ operations.
 
 ## Installation
 
-### Local Plugin Installation
+### GitHub Marketplace Installation (Recommended)
+
+Inside Claude Code (version 2.1.275 or later):
+
+```text
+/plugin install enterprise-code-review --marketplace devlab-sasi/enterprise-code-review
+```
+
+Alternatively, from the terminal:
+
+```bash
+claude plugin marketplace add devlab-sasi/enterprise-code-review
+claude plugin install enterprise-code-review@enterprise-code-review-marketplace
+```
+
+Verify the installation:
+
+```bash
+claude plugin list
+```
+
+### Runtime Initialization
+
+The plugin automatically creates its Python virtual environment
+and synchronizes locked runtime dependencies during MCP startup.
+
+No manual virtual environment creation or activation is required.
+Ensure uv is available on PATH. The first launch may require
+internet access to download dependencies.
+
+If automatic initialization fails, run the bundled
+`scripts/bootstrap.sh` from the installed plugin directory.
+
+### Local Plugin Development
 
 Clone the repository:
 
@@ -562,7 +595,7 @@ git clone https://github.com/devlab-sasi/enterprise-code-review.git
 cd enterprise-code-review
 ```
 
-Install locked plugin dependencies:
+Install locked development dependencies:
 
 ```bash
 uv sync --locked
@@ -580,37 +613,65 @@ Store the absolute plugin path:
 export PLUGIN_ROOT="$(pwd -P)"
 ```
 
-The current MCP configuration uses uv to launch the
-local MCP server.
-
-The plugin environment must be prepared before launching
-Claude Code with the plugin.
-
-### Marketplace Installation
-
-Claude Code marketplace distribution is planned as part
-of the release process.
-
-Until marketplace installation has been published and
-verified, use the local plugin installation method.
+Use `--plugin-dir` when launching Claude Code with the local
+development version. Disable any marketplace-installed instance
+before testing the local development version to avoid potential
+plugin loading conflicts.
 
 ## Quick Start
 
 ### Step 1 - Navigate to the Target Repository
 
+Open a terminal and navigate to the application repository
+that you want to review.
+
 ```bash
 cd /absolute/path/to/target-repository
 ```
 
-### Step 2 - Launch Claude Code
+Verify that the repository is managed by Git:
+
+```bash
+git status
+```
+
+A clean Git working directory is required before
+creating a remediation worktree.
+
+Ensure generated review reports are excluded from Git tracking
+by adding this entry to the target repository's `.gitignore`:
+
+```gitignore
+/reports/
+```
+
+Commit this configuration before starting the review if it is
+not already configured.
+
+### Step 2 - Launch Claude Code in Review Mode
+
+For a plugin installed through the GitHub marketplace:
 
 ```bash
 ECR_MODE=review \
 ECR_REVIEW_WORKSPACE="$(pwd -P)" \
 CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2 \
-claude --plugin-dir "$PLUGIN_ROOT" \
-    --permission-mode plan
+claude
 ```
+
+For local plugin development:
+
+```bash
+ECR_MODE=review \
+ECR_REVIEW_WORKSPACE="$(pwd -P)" \
+CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2 \
+claude --plugin-dir "$PLUGIN_ROOT"
+```
+
+The plugin automatically initializes its Python
+environment during MCP startup.
+
+No manual virtual environment activation is required.
 
 ### Step 3 - Verify MCP Connectivity
 
@@ -620,64 +681,312 @@ Inside Claude Code:
 /mcp
 ```
 
-Confirm that the `ecr-tools` MCP server is connected.
+Confirm that the ecr-tools MCP server is connected.
 
 ### Step 4 - Detect Projects
 
 Ask Claude:
 
 ```text
-Use detect_projects to identify the projects
-and programming languages in this repository.
+Execute the Enterprise Code Review MCP ping and
+detect_projects tools.
+
+Display the results without modifying any files.
 ```
+
+Verify that the expected projects and programming
+languages are detected.
 
 ### Step 5 - Execute Code Review
 
+Review the entire repository:
+
 ```text
-/enterprise-code-review:code-review
+/enterprise-code-review:code-review .
 ```
 
-Review a specific directory:
+Alternatively, review a specific directory:
 
 ```text
 /enterprise-code-review:code-review src
 ```
 
-The review workflow generates structured findings
-and presents them to the developer.
+The review workflow will:
+
+1. Detect the applicable projects and languages.
+2. Invoke the specialized reviewer agents.
+3. Consolidate and deduplicate findings.
+4. Generate a structured JSON review report.
+5. Validate the report.
+6. Present the findings to the developer.
+
+Review reports are stored in the target repository's
+reports directory.
+
+Application source files are not modified during
+the review workflow.
 
 ## Executing Guarded Remediation
 
-After reviewing the generated findings, select the
-findings that should be remediated.
+Remediation requires explicit developer approval
+and is performed in a separate Git worktree.
 
-Invoke the remediation skill:
+The review session and remediation session are
+separate Claude Code processes.
+
+### Step 1 - Select Findings
+
+Review the generated findings and identify the
+issues that should be remediated.
+
+For example:
+
+- SEC-001
+- PERF-001
+
+Use the actual finding identifiers from your
+generated review report.
+
+### Step 2 - Invoke the Remediation Skill
+
+Inside the original Claude Code review session:
 
 ```text
-/enterprise-code-review:remediate
+/enterprise-code-review:remediate reports/review-001.json SEC-001 PERF-001
 ```
 
-Provide the generated report path and selected finding
-identifiers as required by the remediation skill.
+Replace the report path and finding identifiers
+with the actual values from your review.
 
-The workflow will guide the developer through:
+### Step 3 - Review and Approve the Remediation Scope
 
-1. Selecting findings.
-2. Reviewing proposed source files.
-3. Reviewing proposed projects and operations.
-4. Providing explicit approval.
-5. Creating the remediation session.
-6. Creating the remediation worktree.
-7. Preparing the target project environment.
-8. Launching a separate guarded Claude Code session.
-9. Executing the approved remediation.
-10. Validating the resulting changes.
+The remediation skill will present the proposed:
 
-The guarded Claude session must be launched using the
-command generated by the remediation session manager.
+- Findings to be remediated.
+- Source files authorized for modification.
+- Projects authorized for execution.
+- Test project manifests, where applicable.
+- Allowed engineering operations.
+- Automatic formatting preference.
 
-Do not reuse the original review session for guarded
-source code modifications.
+Review these details carefully.
+
+Provide explicit approval only for the intended
+remediation scope.
+
+### Step 4 - Create the Remediation Session
+
+After approval, the plugin will:
+
+1. Verify the original Git workspace.
+2. Create an isolated Git worktree.
+3. Record the base Git commit.
+4. Create the approved remediation session.
+5. Configure the authorized files and projects.
+6. Generate a guarded Claude launch command.
+
+The remediation session manager returns information
+including:
+
+- remediation_id
+- session_path
+- audit_log
+- worktree
+- launch_command
+
+The launch_command is required to continue
+the remediation workflow.
+
+### Step 5 - Prepare the Remediation Worktree
+
+Open a second operating system terminal.
+
+Navigate to the remediation worktree path
+returned by the session manager.
+
+```bash
+cd "/absolute/path/to/generated-remediation-worktree"
+```
+
+Prepare the target project dependencies using
+the applicable language-specific commands
+described in the Preparing Project Dependencies
+section.
+
+Do not install target application dependencies
+in the plugin's Python environment.
+
+Run the applicable baseline validation commands
+before remediation and retain their results.
+
+### Step 6 - Launch the Guarded Claude Session
+
+Return to the original Claude Code review session
+and locate the generated launch_command.
+
+Copy the complete launch_command.
+
+Paste and execute it in the second operating
+system terminal.
+
+The generated command configures:
+
+- The remediation worktree.
+- ECR_MODE=remediation.
+- ECR_REMEDIATION_CONTEXT.
+- ECR_AUDIT_LOG.
+- The applicable plugin loading configuration.
+
+A representative launch command is:
+
+```bash
+cd "/path/to/remediation-worktree" && \
+ECR_MODE=remediation \
+ECR_REMEDIATION_CONTEXT="/path/to/session.json" \
+ECR_AUDIT_LOG="/path/to/audit.jsonl" \
+claude --plugin-dir "/path/to/plugin"
+```
+
+The generated command includes the actual remediation
+worktree, session file, audit log and plugin paths.
+
+Always use the complete command returned by the
+remediation session manager.
+
+Do not manually construct the remediation context
+or substitute a different session file.
+
+Do not continue source code remediation inside
+the original review session.
+
+### Step 7 - Verify the Guarded Session
+
+Inside the newly launched Claude Code session:
+
+```text
+/mcp
+```
+
+Confirm that the Enterprise Code Review MCP
+server is connected.
+
+Ask Claude:
+
+```text
+Execute get_remediation_context and get_changed_files.
+
+Display the approved remediation context,
+worktree, base commit, approved findings,
+approved files, approved projects and
+allowed operations.
+
+Do not modify any files.
+```
+
+Verify that the returned information matches
+the remediation scope that you approved.
+
+Stop if the context is missing, invalid or
+inconsistent with the approved session.
+
+### Step 8 - Resume the Approved Remediation
+
+Inside the guarded Claude Code session, submit
+the following prompt:
+
+```text
+Resume the existing approved Enterprise Code
+Review remediation session.
+
+Use get_remediation_context to verify the
+approved remediation scope.
+
+Load the approved findings from the original
+review report referenced by the session.
+
+Verify the current worktree, base commit,
+approved files, approved projects and allowed
+operations.
+
+Use the Enterprise Code Review remediation
+agent to implement only the approved findings.
+
+Modify only the approved files.
+
+Respect the existing automatic formatting
+preference and authorization hooks.
+
+Do not create a new remediation session or
+worktree.
+
+Do not install dependencies or modify project
+configuration.
+
+Do not commit, merge or push any changes.
+
+Stop after remediation and present a summary
+of the implemented changes.
+```
+
+The remediation agent will implement the
+approved changes within the authorized scope.
+
+The PreToolUse hook checks file authorization
+before applicable Edit and Write operations.
+
+The PostToolUse hook performs automatic
+formatting when explicitly approved.
+
+### Step 9 - Validate the Remediation
+
+After the remediation agent completes,
+remain in the guarded Claude Code session.
+
+Execute:
+
+```text
+/enterprise-code-review:validate
+```
+
+Review the validation results for every
+approved project.
+
+Applicable validation operations include:
+
+- Formatting checks.
+- Static analysis.
+- Build verification.
+- Type checking.
+- Unit testing.
+- Git workspace integrity checks.
+- Approved file scope verification.
+- Finding resolution verification.
+
+Do not treat blocked or failed required
+validation operations as successful validation.
+
+### Step 10 - Review and Accept the Changes
+
+Inspect the resulting Git changes from the
+remediation worktree:
+
+```bash
+git status --short
+
+git diff --stat
+
+git diff HEAD
+```
+
+Review the implemented fixes and validation
+results before accepting the changes.
+
+The developer remains responsible for accepting,
+committing and integrating remediation changes
+into the original repository.
+
+The plugin does not automatically commit,
+merge or push remediation changes.
 
 ## Preparing Project Dependencies
 
@@ -712,38 +1021,6 @@ npm ci
 
 Dependency installation should not be performed
 automatically by the remediation agent.
-
-## Validation
-
-After remediation, invoke the validation skill:
-
-```text
-/enterprise-code-review:validate
-```
-
-Applicable validation operations may include:
-
-- Formatting checks.
-- Linting.
-- Compilation.
-- Type checking.
-- Unit testing.
-- Workspace integrity checks.
-- Approved file scope verification.
-- Review finding resolution verification.
-
-Inspect the resulting Git diff before accepting changes.
-
-```bash
-git status --short
-
-git diff --stat
-
-git diff
-```
-
-The developer remains responsible for accepting,
-committing and merging remediation changes.
 
 ## Audit Logging
 
@@ -952,7 +1229,13 @@ made before measurements are available.
 - TypeScript end-to-end testing is deferred.
 - Polyglot repository integration testing is deferred.
 - Comparative architecture evaluation is pending.
-- Marketplace distribution is pending.
+- GitHub marketplace distribution is available.
+  Fresh-installation and guarded remediation verification for v0.8.1
+  are in progress, including the generated --plugin-dir launch command.
+- Initial runtime initialization may require internet
+  access to download locked Python dependencies.
+- The guarded remediation workflow requires launching
+  a separate Claude Code session.
 
 Use trusted target repositories or appropriately
 isolated execution environments.
