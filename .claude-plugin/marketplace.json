@@ -1,0 +1,20 @@
+{
+    "name": "enterprise-code-review-marketplace",
+    "owner": {
+        "name": "Sasi.M"
+    },
+    "metadata": {
+        "description": "Enterprise AI-powered code review and remediation tools"
+    },
+    "plugins": [
+        {
+            "name": "enterprise-code-review",
+            "source": {
+                "source": "github",
+                "repo": "devlab-sasi/enterprise-code-review"
+            },
+            "description": "Multi-agent enterprise code review and guarded remediation for Python, C#, JavaScript and TypeScript",
+            "version": "0.8.0"
+        }
+    ]
+}
