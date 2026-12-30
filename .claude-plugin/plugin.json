@@ -1,16 +1,28 @@
 {
     "name": "enterprise-code-review",
-    "version": "0.1.0",
-    "description": "Enterprise code review using hierarchical multi-agent orchestration for security, performance, code quality and testing.",
+    "version": "0.8.0",
+    "description": "Enterprise multi-language code review using hierarchical multi-agent orchestration, guarded remediation and MCP-based validation for Python, C#, JavaScript and TypeScript.",
     "author": {
         "name": "Sasi.M"
     },
+    "homepage": "https://github.com/devlab-sasi/enterprise-code-review",
+    "repository": "https://github.com/devlab-sasi/enterprise-code-review.git",
+    "license": "MIT",
     "keywords": [
         "code-review",
         "multi-agent",
+        "agentic-ai",
         "security",
         "performance",
+        "code-quality",
+        "testing",
+        "remediation",
+        "mcp",
         "python",
+        "csharp",
+        "dotnet",
+        "javascript",
+        "typescript",
         "enterprise"
     ]
 }

@@ -14,7 +14,7 @@ and remediation workflow.
 ![Claude Code](https://img.shields.io/badge/Claude-Code-orange)
 ![MCP](https://img.shields.io/badge/MCP-Enabled-green)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.7.0-blue)
+![Version](https://img.shields.io/badge/Version-0.8.0--preview-blue)
 
 ## Problem Statement
 

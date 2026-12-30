@@ -5,6 +5,31 @@ in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Automated release validation script.
+- Claude Code marketplace manifest.
+- Development validation mode for deferred unit test modules.
+
+### Changed
+
+- Synchronized plugin and marketplace metadata for the upcoming
+  v0.8.0 distribution preview.
+- Expanded plugin metadata to reflect Python, C#, JavaScript
+  and TypeScript support.
+
+### Fixed
+
+- Enforced project-scoped authorization during multi-language
+  validation.
+
+### Known Limitations
+
+- Four unit test modules remain pending implementation.
+- JavaScript and TypeScript end-to-end testing remains pending.
+- Marketplace installation and runtime dependency bootstrap
+  require verification.
+
 ### Planned
 
 - Claude Code marketplace distribution.
@@ -21,7 +46,7 @@ in this file.
 - .NET solution file.
 - NuGet dependency lock files.
 
-## [0.7.0] - 2026-12-29
+## [0.8.0] - 2026-12-29
 
 ### Added
 
