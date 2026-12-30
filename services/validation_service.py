@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,7 +14,12 @@ class ValidationService:
         manifest: Path | None = None,
         test_manifest: Path | None = None,
         allowed_operations: set[str] | None = None,
+        before_operation: Callable[[str], None] | None = None,
+        after_operation: Callable[[str], None] | None = None,
     ) -> dict:
+
+        if allowed_operations is None:
+            raise PermissionError("Explicit operation approval is required.")
 
         adapter = AdapterFactory.create(
             language=language,
@@ -45,7 +51,7 @@ class ValidationService:
 
         for name, operation in operations.items():
 
-            if allowed_operations is not None and name not in allowed_operations:
+            if name not in allowed_operations:
 
                 results[name] = {
                     "status": ("blocked" if name in required else "skipped"),
@@ -53,6 +59,9 @@ class ValidationService:
                 }
 
                 continue
+
+            if before_operation is not None:
+                before_operation(name)
 
             try:
 
@@ -76,6 +85,11 @@ class ValidationService:
                     "status": "blocked",
                     "error": str(exc),
                 }
+
+            finally:
+
+                if after_operation is not None:
+                    after_operation(name)
 
         statuses = {result["status"] for result in results.values()}
 

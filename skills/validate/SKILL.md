@@ -267,8 +267,15 @@ and verify it against the approved session JSON.
 Before executing validation commands, obtain developer
 permission through the normal tool permission mechanism.
 
-For each approved project, invoke validate_project with
+For complete remediation validation, invoke
+validate_project once without a project_manifest if
+the MCP implementation supports all approved projects.
+Otherwise, invoke validate_project once per approved
+project using its workspace-relative project_manifest.
+
+When validating a specific approved project, provide
 its workspace-relative project_manifest.
+Do not use both approaches for the same validation run.
 
 Do not validate unrelated projects. Respect each project's
 allowed_operations and the approved test_manifest.
@@ -293,7 +300,9 @@ or was blocked prevents overall success.
 If the MCP server is unavailable, use the
 existing CLI fallback:
 
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
+    uv run --project "${CLAUDE_PLUGIN_ROOT}" \
+        --locked --no-sync --offline \
+        python "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
         --workspace "${CLAUDE_PROJECT_DIR}" \
         --project-manifest "<approved-project-manifest>"
 
@@ -316,6 +325,89 @@ explicitly required.
 
 Continue with baseline comparison,
 finding verification and final reporting.
+
+## Multi-Project Validation
+
+The validate_project MCP tool supports language-aware
+validation of approved remediation projects.
+
+When a specific approved project must be validated,
+provide its workspace-relative project manifest.
+
+Example:
+
+```json
+{
+  "project_manifest": "src/PaymentApi/PaymentApi.csproj"
+}
+```
+
+When validating the complete remediation session,
+invoke validate_project without a project manifest only
+if the MCP implementation supports all approved projects.
+
+```json
+{}
+```
+
+In this mode, the MCP server must select only projects
+recorded in the approved remediation context. Otherwise,
+use explicit approved manifests as described in Step 7.
+
+Before invoking validation:
+
+1. Verify the guarded remediation execution context.
+2. Inspect the approved projects.
+3. Inspect the approved project operations.
+4. Confirm that the developer has authorized validation.
+5. Confirm that project dependencies are prepared.
+
+Do not select unrelated projects.
+
+Do not expand the approved project or operation scope.
+
+Do not substitute an unapproved project when an
+approved project cannot be resolved.
+
+## Validation Results
+
+Inspect the overall validation status and each project
+result in the projects collection when returned. For
+individual project calls or CLI fallback, consolidate
+the individual results.
+
+For each project, inspect:
+
+- Project manifest.
+- Programming language.
+- Project validation status.
+- Individual operation results.
+- Formatting results.
+- Lint results.
+- Build results, when applicable.
+- Type checking results, when applicable.
+- Test results.
+
+A blocked or failed required operation prevents
+successful validation.
+
+A skipped optional operation must not be reported
+as a successful execution.
+
+Do not claim that validation passed when a required
+operation was blocked, failed or not executed.
+
+Skipped optional operations do not prevent overall
+validation success.
+
+If workspace integrity verification fails, stop
+validation and report the authorization failure.
+
+Do not use the CLI fallback to bypass an MCP
+authorization failure.
+
+The CLI fallback must enforce equivalent project,
+operation and workspace authorization controls.
 
 ## Step 8 - Compare Against Baseline
 

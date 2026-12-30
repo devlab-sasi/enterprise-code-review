@@ -277,12 +277,11 @@ def test_project(
 
 @mcp.tool
 def format_file(file_path: str) -> dict:
-    """Format one approved existing Python source file.
+    """Format one approved existing source file using its project adapter.
 
     The path must be relative to the approved worktree.
-    Requires approved automatic formatting preference.
+    Requires approved automatic formatting preference and project format permission.
     """
-
     try:
 
         context = ExecutionContext()
@@ -338,11 +337,14 @@ def format_file(file_path: str) -> dict:
 
 
 @mcp.tool
-def validate_project() -> dict:
-    """Validate approved remediation changes.
+def validate_project(
+    project_manifest: str | None = None,
+) -> dict:
+    """Validate one approved project, or all approved projects if omitted.
 
-    Checks Git scope, formatting, lint and pytest.
-    Does not automatically fix validation failures.
+    Runs authorized language-specific checks without
+    automatically fixing failures.
+
     Obtain developer permission before invoking.
     """
 
@@ -352,38 +354,159 @@ def validate_project() -> dict:
 
         guard = require_valid_scope(context)
 
-        audit_tool(
-            "validate_project",
-            "started",
-        )
+        approvals = guard.context["approved_projects"]
+
+        if not approvals:
+            raise PermissionError("No approved projects.")
+
+        by_manifest = {item["manifest"]: item for item in approvals}
+
+        if len(by_manifest) != len(approvals):
+            raise PermissionError("Duplicate approved project manifests.")
+
+        if project_manifest is not None:
+
+            if project_manifest not in by_manifest:
+                raise PermissionError("Project is not approved.")
+
+            selected = [project_manifest]
+
+        else:
+
+            selected = list(by_manifest)
+
+        resolver = ProjectResolver(context.workspace)
 
         service = ValidationService()
 
-        result = service.validate(
-            workspace=context.workspace,
-            language="python",
-        )
-
-        # Recheck scope after executing target code.
-        context.require_remediation()
-
-        git_service = GitService(context.workspace)
-
-        scope = git_service.validate_scope(guard.context["approved_files"])
-
-        result["scope_validation"] = scope
-
-        if not scope["scope_valid"]:
-            result["status"] = "failed"
+        projects = {}
 
         audit_tool(
             "validate_project",
-            result["status"],
+            "started",
+            {"projects": selected},
         )
 
-        return result
+        for relative_manifest in selected:
+
+            guard = require_valid_scope(context)
+
+            approval = by_manifest[relative_manifest]
+
+            project = resolver.resolve_project(relative_manifest)
+
+            manifest = Path(project.manifest).resolve()
+
+            root = Path(project.root).resolve()
+
+            workspace = context.workspace.resolve()
+
+            if manifest.relative_to(workspace).as_posix() != relative_manifest:
+                raise PermissionError("Project manifest mismatch.")
+
+            if not root.is_relative_to(workspace):
+                raise PermissionError("Project root outside worktree.")
+
+            if project.language != approval["language"]:
+                raise PermissionError("Project language mismatch.")
+
+            allowed = set(approval["allowed_operations"])
+
+            test_path = approval.get("test_manifest")
+
+            test_manifest = (workspace / test_path).resolve() if test_path else None
+
+            if test_manifest is not None and not test_manifest.is_relative_to(
+                workspace
+            ):
+                raise PermissionError("Test manifest outside worktree.")
+
+            def before_operation(name: str) -> None:
+
+                current = require_valid_scope(context)
+
+                current_approval = current.authorize_project(
+                    relative_manifest,
+                    name,
+                )
+
+                if current_approval != approval:
+                    raise PermissionError("Project approval changed during validation.")
+
+                audit_tool(
+                    "validate_project",
+                    "started",
+                    {
+                        "project": relative_manifest,
+                        "operation": name,
+                    },
+                )
+
+            def after_operation(name: str) -> None:
+
+                require_valid_scope(context)
+
+            result = service.validate(
+                workspace=root,
+                language=project.language,
+                manifest=manifest,
+                test_manifest=test_manifest,
+                allowed_operations=allowed,
+                before_operation=before_operation,
+                after_operation=after_operation,
+            )
+
+            projects[relative_manifest] = result
+
+            for name, operation_result in result["results"].items():
+
+                audit_tool(
+                    "validate_project",
+                    operation_result["status"],
+                    {
+                        "project": relative_manifest,
+                        "operation": name,
+                    },
+                )
+
+        guard = require_valid_scope(context)
+
+        scope = GitService(context.workspace).validate_scope(
+            guard.context["approved_files"]
+        )
+
+        if not scope["scope_valid"]:
+            raise PermissionError("Unauthorized workspace changes detected.")
+
+        statuses = {result["status"] for result in projects.values()}
+
+        status = (
+            "blocked"
+            if "blocked" in statuses
+            else ("failed" if "failed" in statuses else "passed")
+        )
+
+        response = {
+            "status": status,
+            "projects": projects,
+            "scope_validation": scope,
+        }
+
+        if len(projects) == 1:
+
+            response.update(next(iter(projects.values())))
+
+            response["status"] = status
+
+        audit_tool(
+            "validate_project",
+            status,
+        )
+
+        return response
 
     except Exception as exc:
+
         return error_result(
             "validate_project",
             exc,
