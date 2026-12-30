@@ -29,8 +29,10 @@ Require at least one finding ID.
 
 Reject wildcard and fix-all requests.
 
-Execute the bundled validate_report.py
-using the plugin's configured environment.
+Execute the bundled validate_report.py using
+the plugin-local Python interpreter:
+
+${CLAUDE_PLUGIN_ROOT}/.venv/bin/python
 
 Verify every selected finding exists and
 has status open.
@@ -122,8 +124,9 @@ configuration before creating the worktree.
 
 Execute:
 
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/workspace_manager.py" \
-        --workspace "${CLAUDE_PROJECT_DIR}"
+    "${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+    "${CLAUDE_PLUGIN_ROOT}/scripts/workspace_manager.py" \
+    --workspace "${CLAUDE_PROJECT_DIR}"
 
 Capture the JSON output:
 
@@ -165,15 +168,16 @@ have been verified.
 
 Execute:
 
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session_manager.py" \
-        --remediation-id "<remediation-id>" \
-        --original-workspace "<original-workspace>" \
-        --worktree "<worktree>" \
-        --base-commit "<base-commit>" \
-        --report "<absolute-report-path>" \
-        --findings <approved-finding-ids> \
-        --files <approved-file-paths> \
-        --approved-projects-json '<approved-projects-json>'
+"${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+    "${CLAUDE_PLUGIN_ROOT}/scripts/session_manager.py" \
+ --remediation-id "<remediation-id>" \
+ --original-workspace "<original-workspace>" \
+ --worktree "<worktree>" \
+ --base-commit "<base-commit>" \
+ --report "<absolute-report-path>" \
+ --findings <approved-finding-ids> \
+ --files <approved-file-paths> \
+ --approved-projects-json '<approved-projects-json>'
 
 Use actual values returned by the workspace
 manager and explicitly approved by the developer.
@@ -234,13 +238,6 @@ Do not create projects or modify dependency definitions
 or lock files as part of environment preparation.
 
 Do not install dependencies automatically.
-
-Capture baseline validation results before
-source modification for each approved project and
-its approved validation operations. Use the same
-project configuration for baseline and final validation.
-Obtain applicable developer tool permissions.
-Do not execute unapproved operations.
 
 ## Step 7 - Launch Guarded Remediation
 
@@ -344,7 +341,31 @@ project validation.
 Do not automatically fix validation failures
 or expand the approved remediation scope.
 
-### 7.5 - Proceed to Remediation
+### 7.5 - Capture Baseline Validation
+
+After verifying the guarded execution environment
+and approved remediation context, capture baseline
+validation results before modifying source files.
+
+Use validate_project to execute the approved
+validation operations for each approved project.
+
+Obtain applicable developer tool permissions.
+
+Retain the baseline results for comparison during
+final validation.
+
+Use the same project manifests, test manifests
+and approved validation operations for baseline
+and final validation.
+
+Report existing validation failures without
+automatically fixing them.
+
+If baseline validation cannot be completed,
+report the reason. Do not bypass authorization.
+
+### 7.6 - Proceed to Remediation
 
 Proceed to Step 8 only after the required
 session, workspace and guardrail checks

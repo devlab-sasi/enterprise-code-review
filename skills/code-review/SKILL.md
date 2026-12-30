@@ -151,14 +151,27 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/validate_report.py
 
 Use the plugin's configured Python environment.
 
-For uv-based installations, execute:
+Use the plugin-local Python environment initialized
+by the bootstrap script.
 
-    uv run --project "${CLAUDE_PLUGIN_ROOT}" \
-        --locked --no-sync \
-        python "${CLAUDE_PLUGIN_ROOT}/scripts/validate_report.py" \
+Execute:
+
+    "${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+        "${CLAUDE_PLUGIN_ROOT}/scripts/validate_report.py" \
         "<absolute-report-path>" \
         --workspace "${CLAUDE_PROJECT_DIR}" \
         --scope "<reviewed-scope>"
+
+Replace the report path and reviewed scope
+placeholders with their actual values.
+
+If the plugin runtime is unavailable, ask the
+developer to execute the bundled bootstrap script.
+
+Request permission to execute the validator
+when required.
+
+Do not install dependencies automatically.
 
 Replace the report path and reviewed scope
 placeholders with their actual values.

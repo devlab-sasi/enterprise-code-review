@@ -1,18 +1,16 @@
 import json
 import os
 import sys
-
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
+
 sys.path.insert(0, str(PLUGIN_ROOT))
 
 from services.adapter_factory import AdapterFactory
 from services.audit_logger import audit_event
-from services.language_detector import detect_language
-from services.workspace_guard import WorkspaceGuard
 from services.project_resolver import ProjectResolver
-from services.adapter_factory import AdapterFactory
+from services.workspace_guard import WorkspaceGuard
 
 
 def main() -> int:
@@ -74,18 +72,6 @@ def main() -> int:
             workspace=approved_manifest.parent,
             file_path=file_path,
         )
-
-        # language = detect_language(file_path)
-
-        # if language != "python":
-        #     return 0
-
-        # adapter = AdapterFactory.create(language)
-
-        # result = adapter.format_file(
-        #     workspace=guard.worktree,
-        #     file_path=file_path,
-        # )
 
         audit_event(
             "post_edit",

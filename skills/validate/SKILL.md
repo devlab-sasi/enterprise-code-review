@@ -300,11 +300,10 @@ or was blocked prevents overall success.
 If the MCP server is unavailable, use the
 existing CLI fallback:
 
-    uv run --project "${CLAUDE_PLUGIN_ROOT}" \
-        --locked --no-sync --offline \
-        python "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
-        --workspace "${CLAUDE_PROJECT_DIR}" \
-        --project-manifest "<approved-project-manifest>"
+"${CLAUDE_PLUGIN_ROOT}/.venv/bin/python" \
+    "${CLAUDE_PLUGIN_ROOT}/scripts/validate_changes.py" \
+ --workspace "${CLAUDE_PROJECT_DIR}" \
+ --project-manifest "<approved-project-manifest>"
 
 Use the actual workspace-relative approved manifest for
 each project. If MCP is unavailable, retrieve the approved
