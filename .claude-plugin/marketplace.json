@@ -9,10 +9,7 @@
     "plugins": [
         {
             "name": "enterprise-code-review",
-            "source": {
-                "source": "github",
-                "repo": "devlab-sasi/enterprise-code-review"
-            },
+            "source": "./",
             "description": "Multi-agent enterprise code review and guarded remediation for Python, C#, JavaScript and TypeScript",
             "version": "0.8.0"
         }
